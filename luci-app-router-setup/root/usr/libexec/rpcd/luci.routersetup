@@ -1,0 +1,451 @@
+#!/bin/sh
+# ubus-объект luci.routersetup для мастера настройки.
+#
+#   detect - определить, как провайдер отдаёт интернет, НИЧЕГО не меняя в
+#            конфиге: разовый DHCP-запрос (udhcpc со скриптом /bin/true, адрес
+#            на интерфейс не ставится) и PPPoE discovery (PADI -> PADO)
+#            параллельно на WAN-порту. Сессия PPPoE не открывается.
+#            Если никто не ответил - то же в VLAN из списка, а без линка на
+#            WAN - на LAN-портах (кабель провайдера не в том гнезде).
+#   check  - состояние подключения после применения мастера: поднят ли
+#            интерфейс, есть ли интернет, а если нет - почему (в том числе
+#            веб-авторизация провайдера и L2TP-сервер, видимый только его DNS).
+#
+# Руками: /usr/libexec/rpcd/luci.routersetup call detect </dev/null
+
+. /usr/share/libubox/jshn.sh
+
+# Якоря проверки интернета - только адреса, доступные в РФ: 8.8.8.8 и 1.1.1.1 у
+# части провайдеров режутся, и мастер сказал бы «нет интернета» на рабочем
+# подключении. По IP, чтобы не зависеть от DNS. Яндекс DNS + DNS MSK-IX.
+# ICMP кое-где тоже режут, поэтому запасной вариант - TCP на 53-й порт.
+PING_HOSTS="77.88.8.8 195.208.4.1"
+TCP_HOST="77.88.8.8 53"
+
+LOCK=/tmp/routersetup-detect.lock
+# Пишет init-скрипт в момент применения; сеть перезагружается через 15 с
+# после, в этот момент появляется RELOAD_STAMP.
+APPLY_STAMP=/tmp/routersetup-applied.stamp
+RELOAD_STAMP=/tmp/routersetup-reloaded.stamp
+
+# Провайдеры с L2TP/PPTP поверх DHCP узнаются по имени VPN-сервера, которое
+# резолвит только их собственный DNS: "имя протокол провайдер".
+VPN_HINTS="tp.internet.beeline.ru l2tp Beeline"
+
+wan_device() {
+	local dev
+	dev=$(uci -q get routersetup.default.hw_wan)
+	[ -n "$dev" ] || dev=$(uci -q get network.wan.device)
+	[ -n "$dev" ] || dev=$(uci -q get network.wan.ifname)
+	echo "$dev"
+}
+
+# Интерфейс, через который реально идёт интернет: туннель, если он настроен.
+inet_iface() {
+	local k
+	for k in l2tp pptp; do
+		[ "$(uci -q get "network.$k")" = "interface" ] && { echo "$k"; return; }
+	done
+	echo wan
+}
+
+wan_is_wifi() {
+	[ "$(uci -q get wireless.wwan.mode)" = "sta" ] && \
+	[ "$(uci -q get wireless.wwan.network)" = "wan" ]
+}
+
+load_status() {
+	local st
+	st=$(ubus call network.interface."$1" status 2>/dev/null)
+	ST_UP=$(echo "$st" | jsonfilter -q -e '@.up')
+	ST_PROTO=$(echo "$st" | jsonfilter -q -e '@.proto')
+	ST_DEV=$(echo "$st" | jsonfilter -q -e '@.l3_device')
+	ST_IP=$(echo "$st" | jsonfilter -q -e '@["ipv4-address"][0].address')
+	ST_DNS=$(echo "$st" | jsonfilter -q -e '@["dns-server"][*]')
+	ST_ERR=$(echo "$st" | jsonfilter -q -e '@.errors[*].code')
+	[ "$1" = wan ] && [ "$ST_PROTO" = dhcp ] && wan_is_wifi && ST_PROTO=wifi
+}
+
+has_internet() {
+	local h
+	for h in $PING_HOSTS; do
+		ping -c 1 -W 1 ${1:+-I "$1"} "$h" >/dev/null 2>&1 && return 0
+	done
+	( run_capped 2 /dev/null nc $TCP_HOST ) 2>/dev/null
+}
+
+# Запустить команду с ограничением по времени (апплета timeout в busybox
+# OpenWrt по умолчанию нет). Вывод - в файл $2, чтобы осиротевший sleep
+# сторожа не держал stdout плагина и rpcd не ждал его.
+run_capped() {
+	local secs="$1" out="$2" pid wd
+	shift 2
+	"$@" >"$out" 2>&1 </dev/null &
+	pid=$!
+	( sleep "$secs"; kill "$pid" ) >/dev/null 2>&1 </dev/null &
+	wd=$!
+	wait "$pid"
+	set -- $?
+	kill "$wd" 2>/dev/null
+	return "$1"
+}
+
+add_lines() {
+	local l
+	json_add_array "$1"
+	while IFS= read -r l; do
+		[ -n "$l" ] && json_add_string "" "$l"
+	done <"$2"
+	json_close_array
+}
+
+# Пробы на устройстве в фоне, вывод в $tmp/<метка>.dhcp и .pppoe. Обе
+# параллельно: DHCP и PPPoE discovery - разные ethertype и друг другу не
+# мешают. $3=long - основной порт: дольше ждём и повторяем; иначе короткая
+# проба (VLAN, LAN-порты), чтобы уложиться в 20 с, которые LuCI ждёт ответа.
+PIDS=""
+
+start_probes() {
+	local dev="$1" tag="$2"
+	if [ "$3" = long ]; then
+		udhcpc -f -n -q -t 3 -T 2 -i "$dev" -s /bin/true \
+			>"$tmp/$tag.dhcp" 2>&1 </dev/null &
+	else
+		# 4 с: часть DHCP-серверов (dnsmasq в их числе) перед первой
+		# выдачей адреса пингует его и отвечает только секунды через три.
+		udhcpc -f -n -q -t 2 -T 2 -i "$dev" -s /bin/true \
+			>"$tmp/$tag.dhcp" 2>&1 </dev/null &
+	fi
+	PIDS="$PIDS $!"
+	[ -n "$HAVE_PPPOE" ] || return 0
+	# -U: свой Host-Uniq, чтобы не путаться с ответами работающему pppd.
+	# pppoe-discovery ждёт всё окно целиком и собирает ответы всех
+	# концентраторов в сегменте; -t 2 -a 2 - это 2 с и повтор ещё на 4 с.
+	pppoe-discovery -I "$dev" -U -t 2 -a "$([ "$3" = long ] && echo 2 || echo 1)" \
+		>"$tmp/$tag.pppoe" 2>&1 </dev/null &
+	PIDS="$PIDS $!"
+}
+
+wait_probes() {
+	local wd p
+	( sleep "$1"; kill $PIDS ) >/dev/null 2>&1 </dev/null &
+	wd=$!
+	for p in $PIDS; do
+		wait "$p"
+	done
+	kill "$wd" 2>/dev/null
+	PIDS=""
+}
+
+probe_lease() {
+	sed -n 's/.*lease of \([0-9.]*\) obtained.*/\1/p' "$tmp/$1.dhcp" 2>/dev/null | head -n1
+}
+
+# Имена концентраторов и сервисов - в $tmp/<метка>.ac и .svc.
+probe_acs() {
+	sed -n 's/^Access-Concentrator: //p' "$tmp/$1.pppoe" 2>/dev/null | sort -u >"$tmp/$1.ac"
+	sed -n 's/^Service-Name: //p' "$tmp/$1.pppoe" 2>/dev/null | sort -u >"$tmp/$1.svc"
+	[ -s "$tmp/$1.ac" ]
+}
+
+# Объекты dhcp{} и pppoe{} результата пробы с меткой $1.
+add_probe_result() {
+	local lease
+	lease=$(probe_lease "$1")
+	json_add_object dhcp
+	json_add_boolean ok "$([ -n "$lease" ] && echo 1 || echo 0)"
+	json_add_string address "$lease"
+	json_close_object
+
+	json_add_object pppoe
+	json_add_boolean tool "$([ -n "$HAVE_PPPOE" ] && echo 1 || echo 0)"
+	if probe_acs "$1"; then
+		json_add_boolean ok 1
+	else
+		json_add_boolean ok 0
+	fi
+	add_lines ac "$tmp/$1.ac"
+	add_lines service "$tmp/$1.svc"
+	json_close_object
+}
+
+# Номера VLAN, в которых ищем провайдера, если без тега никто не ответил.
+# Общего списка для российских провайдеров нет - это наиболее ходовые номера,
+# список стоит пополнять по обращениям в поддержку.
+VLAN_IDS="2 3 4 5 6 7 8 9 10 11 12 20 30 35 40 50 100 101 200 300 1000"
+VLANS=""
+
+drop_vlans() {
+	local v
+	for v in $VLANS; do
+		ip link del dev "$v" 2>/dev/null
+	done
+	VLANS=""
+}
+
+# Печатает номер VLAN, в котором ответил провайдер: сначала PPPoE, потом DHCP.
+scan_vlans() {
+	local dev="$1" vid
+	case "$dev" in *.*) return 1 ;; esac
+	[ -d "/sys/class/net/$dev/bridge" ] && return 1
+
+	for vid in $VLAN_IDS; do
+		ip link add link "$dev" name "rsv$vid" type vlan id "$vid" 2>/dev/null || continue
+		VLANS="$VLANS rsv$vid"
+		ip link set dev "rsv$vid" up 2>/dev/null
+		start_probes "rsv$vid" "v$vid"
+	done
+	[ -n "$VLANS" ] || return 1
+	wait_probes 6
+	drop_vlans
+
+	for vid in $VLAN_IDS; do
+		probe_acs "v$vid" && { echo "$vid"; return 0; }
+	done
+	for vid in $VLAN_IDS; do
+		[ -n "$(probe_lease "v$vid")" ] && { echo "$vid"; return 0; }
+	done
+	return 1
+}
+
+detect() {
+	local dev lan ifc carrier i vid
+
+	dev=$(wan_device)
+	json_init
+	json_add_string device "$dev"
+
+	if [ -z "$dev" ] || [ ! -e "/sys/class/net/$dev" ]; then
+		json_add_string error no_device
+		json_dump
+		return
+	fi
+	# MAC, который видит провайдер: его диктуют в поддержку при привязке.
+	json_add_string mac "$(cat "/sys/class/net/$dev/address" 2>/dev/null)"
+
+	# Замок от двойного клика и двух вкладок; висящий дольше минуты - мусор.
+	[ -n "$(find "$LOCK" -maxdepth 0 -mmin +1 2>/dev/null)" ] && rmdir "$LOCK"
+	if ! mkdir "$LOCK" 2>/dev/null; then
+		json_add_string error busy
+		json_dump
+		return
+	fi
+	tmp=$(mktemp -d)
+	trap 'drop_vlans; rm -rf "$tmp"; rmdir "$LOCK" 2>/dev/null' EXIT
+	command -v pppoe-discovery >/dev/null && HAVE_PPPOE=1
+
+	# Интернет уже работает - пробовать нечего.
+	ifc=$(inet_iface)
+	load_status "$ifc"
+	json_add_object current
+	json_add_string iface "$ifc"
+	json_add_string proto "$ST_PROTO"
+	if [ "$ST_UP" = true ] && has_internet "$ST_DEV"; then
+		json_add_boolean internet 1
+		json_close_object
+		json_dump
+		return
+	fi
+	json_add_boolean internet 0
+	json_close_object
+
+	# Линк: порт мог быть выключен (proto none), PHY договаривается пару секунд.
+	ip link set dev "$dev" up 2>/dev/null
+	i=0
+	while :; do
+		carrier=$(cat "/sys/class/net/$dev/carrier" 2>/dev/null)
+		[ "$carrier" = 1 ] || [ "$i" -ge 4 ] && break
+		sleep 1
+		i=$((i + 1))
+	done
+
+	if [ "$carrier" != 1 ]; then
+		json_add_boolean link 0
+		# Частая ошибка - кабель провайдера воткнут в LAN-порт. Тогда его
+		# PPPoE или DHCP отвечает со стороны локальной сети. Свой dnsmasq на
+		# эту пробу не ответит: запрос уходит через raw-сокет наружу.
+		lan=$(uci -q get network.lan.device)
+		if [ -n "$lan" ] && [ -e "/sys/class/net/$lan" ]; then
+			start_probes "$lan" lan
+			wait_probes 6
+			json_add_object lan_port
+			add_probe_result lan
+			json_close_object
+		fi
+		json_dump
+		return
+	fi
+	json_add_boolean link 1
+
+	load_status wan
+	if [ "$ST_PROTO" = dhcp ] && [ -n "$ST_IP" ]; then
+		echo "lease of $ST_IP obtained from current" >"$tmp/port.dhcp"
+		[ -n "$HAVE_PPPOE" ] && {
+			pppoe-discovery -I "$dev" -U -t 2 -a 2 >"$tmp/port.pppoe" 2>&1 </dev/null &
+			PIDS=$!
+		}
+	else
+		start_probes "$dev" port long
+	fi
+	wait_probes 10
+	add_probe_result port
+
+	# Без тега никто не ответил - ищем провайдера в VLAN.
+	if [ -z "$(probe_lease port)" ] && ! probe_acs port; then
+		vid=$(scan_vlans "$dev")
+		if [ -n "$vid" ]; then
+			json_add_object vlan
+			json_add_int id "$vid"
+			add_probe_result "v$vid"
+			json_close_object
+		fi
+	fi
+
+	json_dump
+}
+
+# Строки лога, записанные не раньше $1 (epoch). Без поддержки logread -t
+# ничего не вернёт - лучше промолчать, чем показать чужую старую ошибку.
+log_since() {
+	logread -t 2>/dev/null | awk -v since="$1" '{
+		for (i = 1; i <= NF; i++)
+			if ($i ~ /^\[[0-9]+\.[0-9]+\]$/) {
+				if (substr($i, 2) + 0 >= since) print
+				break
+			}
+	}'
+}
+
+# Провайдер заворачивает весь HTTP на страницу входа или «пополните счёт»
+# (IPoE с веб-авторизацией у Билайна, заглушка неоплаченного счёта):
+# отдаём хост из Location, если он не сам запрошенный сайт. Идём по IP ya.ru:
+# DNS в такой ситуации часто тоже не работает, а перехват ловит любой 80-й
+# порт, так что устаревший адрес проверке не помешает.
+PORTAL_PROBE="5.255.255.242 80"
+
+portal_host() {
+	printf 'GET / HTTP/1.0\r\nHost: ya.ru\r\nUser-Agent: Mozilla/5.0\r\n\r\n' >"$1/req"
+	( run_capped 4 "$1/resp" sh -c "nc $PORTAL_PROBE <'$1/req'" ) 2>/dev/null
+	tr -d '\r' <"$1/resp" | sed -n 's|^[Ll]ocation: *https\{0,1\}://\([^/:]*\).*|\1|p' | \
+		grep -v '\(^\|\.\)ya\.ru$' | head -n1
+}
+
+resolves() {
+	run_capped 3 /dev/stdout nslookup "$1" "$2" | grep -q '^Name:'
+}
+
+vpn_hint() {
+	local srv name proto isp
+	for srv in $ST_DNS; do
+		# DNS, который на несуществующие имена отдаёт свою страницу (так
+		# делают некоторые провайдеры и роутеры), «найдёт» любой сервер.
+		resolves "nx-$$-$(date +%s).invalid" "$srv" && continue
+		echo "$VPN_HINTS" | while read -r name proto isp; do
+			[ -n "$name" ] || continue
+			resolves "$name" "$srv" || continue
+			echo "$name $proto $isp"
+			break
+		done
+	done | head -n1
+}
+
+check() {
+	local ifc at rt log code hint deep=0 input now
+
+	read -r input
+	[ -n "$input" ] || input='{}'
+	json_load "$input"
+	json_get_var deep deep
+
+	ifc=$(inet_iface)
+	load_status "$ifc"
+
+	json_init
+	json_add_string iface "$ifc"
+	json_add_string proto "$ST_PROTO"
+	json_add_string address "$ST_IP"
+	json_add_boolean up "$([ "$ST_UP" = true ] && echo 1 || echo 0)"
+	json_add_string mac "$(cat "/sys/class/net/$(wan_device)/address" 2>/dev/null)"
+	now=$(date +%s)
+	if [ -f "$APPLY_STAMP" ]; then
+		at=$(date -r "$APPLY_STAMP" +%s)
+		json_add_int since_apply $((now - at))
+		# Сеть уже перезагружена под этот конфиг? До этого о результате
+		# судить рано: ошибки и лог ещё от прежних настроек.
+		if [ -f "$RELOAD_STAMP" ]; then
+			rt=$(date -r "$RELOAD_STAMP" +%s)
+			[ "$rt" -ge "$at" ] && json_add_int since_reload $((now - rt))
+		fi
+	fi
+
+	if [ "$ST_UP" = true ] && has_internet "$ST_DEV"; then
+		json_add_boolean internet 1
+		json_dump
+		return
+	fi
+	json_add_boolean internet 0
+
+	json_add_array errors
+	for code in $ST_ERR; do
+		json_add_string "" "$code"
+	done
+	json_close_array
+
+	# netifd держит код ошибки pppd недолго (интерфейс сразу перезапускается),
+	# поэтому дублируем по логу - только записям после перезагрузки сети (с
+	# запасом: старый pppd может успеть дописать ошибку, пока его гасят).
+	log=$(log_since $(( ${rt:-${at:-0}} + 2 )))
+	case " $(echo $ST_ERR) " in
+		*_AUTH_FAILED*|*AUTH_TOPEER_FAILED*) json_add_boolean auth_failed 1 ;;
+		*)
+			echo "$log" | grep -qiE 'pppd\[[0-9]+\]:.*authentication failed' && \
+				json_add_boolean auth_failed 1
+			;;
+	esac
+	# Концентратор молчит. pppd сам сообщит об этом только через ~35 с (PADI
+	# с ожиданием 5, 10 и 20 с), поэтому считаем молчанием и то, что pppd
+	# запускался, а сессия PPPoE («PPP session is») так и не открылась.
+	if echo "$log" | grep -qE 'Timeout waiting for PADO|Unable to complete PPPoE Discovery'; then
+		json_add_boolean pppoe_no_answer 1
+	elif [ "$ST_PROTO" = pppoe ] && [ -n "$rt" ]; then
+		# Здесь без запаса: pppd стартует и находит сервер в первую же секунду.
+		log=$(log_since "$rt")
+		echo "$log" | grep -qE 'pppd\[[0-9]+\]: pppd .* started by' && \
+			! echo "$log" | grep -q 'PPP session is' && \
+			json_add_boolean pppoe_no_answer 1
+	fi
+
+	# Адрес по DHCP есть, интернета нет: либо провайдер ждёт входа через
+	# браузер, либо интернет идёт через L2TP-туннель (старая схема Билайна).
+	# Запросы долгие - только по явной просьбе (deep).
+	if [ "$deep" = 1 ] && [ "$ifc" = wan ] && [ "$ST_PROTO" = dhcp ] && [ -n "$ST_IP" ]; then
+		local tmp portal
+		tmp=$(mktemp -d)
+		portal=$(portal_host "$tmp")
+		rm -rf "$tmp"
+		[ -n "$portal" ] && json_add_string portal "$portal"
+		hint=$(vpn_hint)
+		if [ -n "$hint" ]; then
+			set -- $hint
+			json_add_object hint
+			json_add_string server "$1"
+			json_add_string proto "$2"
+			json_add_string isp "$3"
+			json_close_object
+		fi
+	fi
+
+	json_dump
+}
+
+case "$1" in
+	list)
+		echo '{ "detect": {}, "check": { "deep": false } }'
+		;;
+	call)
+		case "$2" in
+			detect) detect ;;
+			check) check ;;
+		esac
+		;;
+esac

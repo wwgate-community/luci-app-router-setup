@@ -8,6 +8,7 @@
 				"network.device": [ "status" ],
 				"network.interface": [ "status" ],
 				"iwinfo": [ "devices", "info", "scan" ],
+				"luci.routersetup": [ "detect", "check" ],
 				"uci": [ "get" ]
 			},
 			"uci": [ "routersetup", "wireless", "network" ]

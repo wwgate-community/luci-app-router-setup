@@ -236,3 +236,201 @@ msgstr ""
 #: htdocs/luci-static/resources/view/routersetup/setup.js
 msgid "Options"
 msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Connection type"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Detect automatically"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Checking how your provider delivers the Internet, this takes up to 15 seconds…"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Could not detect the connection type automatically. Select the protocol your provider specified in the contract."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Detection is already running, try again in a few seconds."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "The Internet is already working (%s). You do not need to change anything here."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "The provider cable is not connected to the WAN (Internet) port of the router. Plug it in and press “Detect automatically” again."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Your provider uses PPPoE. Enter the username and password from your contract."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Provider server: %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Your provider assigns the settings automatically (DHCP). Nothing needs to be entered here, just save the settings."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "The provider did not answer over DHCP or PPPoE. Usually this means one of the following:"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "your contract specifies a static IP address: select “Static address” and copy the address, netmask and gateway from the contract;"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "the connection has not been activated yet: contact your provider support."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Checking the Internet connection…"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "The router is applying the settings and connecting to your provider. This takes up to a minute."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "The Internet is working"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "The router is connected to your provider, address %s."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "The router is connected to your provider."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "The provider rejected the username or password"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Check the username and password from your contract: letter case matters, and there must be no extra spaces."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Fix"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "The provider does not answer over PPPoE"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Make sure the provider cable is plugged into the WAN (Internet) port. If your provider uses a different connection type, press “Detect automatically” on the Internet tab."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "The provider did not assign an address"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Connected to the provider, but there is no Internet"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "It looks like %s: the Internet goes through an %s connection to server %s. Press “Configure”, enter the username and password from your contract and save the settings."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Beeline"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Configure"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Could not connect to the Internet"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Check the settings on the Internet tab and the provider cable."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Close"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "If the data is correct, the provider may still be holding the session of your old router. Turn the old router off, wait 10–15 minutes and save the settings again."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "The provider asks you to sign in through the browser"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "The router is connected, but the provider redirects all sites to its own page (%s): sign-in with the data from your contract, or a reminder to top up the balance. Open that page and follow the instructions, the router settings do not need to be changed."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Open the page"
+msgstr ""
+
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "VLAN ID"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Leave empty unless your provider gave you a VLAN number"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "PPPoE server"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Leave empty to connect to any server of the provider"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "If the provider ties the connection to a MAC address, this router has to be registered with it: call the provider support and give them the MAC address of the router, or enter it in your account on the provider website."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "MAC address of the router: %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "The provider cable is not in the WAN (Internet) port: the provider answers on one of the LAN ports. Move the cable to the WAN (Internet) port and press “Detect automatically” again."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Nothing is connected to the WAN (Internet) port, but a device with its own DHCP server answers on one of the LAN ports. If it is the provider cable or its modem, move it to the WAN (Internet) port and press “Detect automatically” again."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Your provider answers in VLAN %d, the VLAN number is filled in automatically."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Several provider servers answered: %s. Usually any of them works; if the connection does not come up, select the server named by your provider in the “PPPoE server” field."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "the provider has tied the connection to the MAC address of another device (see below);"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Usually this means that the provider has tied the connection to the MAC address of another device."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Common causes: the account is not paid or not activated yet, or the provider has tied the connection to the MAC address of another device."
+msgstr ""
+
+
+#: htdocs/luci-static/resources/view/routersetup/setup.js
+msgid "Or enter the MAC address of your old router in the “MAC Address” field (it is usually printed on its label)."
+msgstr ""

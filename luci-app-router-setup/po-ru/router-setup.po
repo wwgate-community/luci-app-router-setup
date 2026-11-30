@@ -150,9 +150,6 @@ msgstr "Сети не найдены. Убедитесь, что другой р
 msgid "This network is protected — enter its password"
 msgstr "Эта сеть защищена — введите её пароль"
 
-msgid "Network"
-msgstr "Сеть"
-
 msgid "Band"
 msgstr "Диапазон"
 
@@ -176,3 +173,152 @@ msgstr "Отмена"
 
 msgid "Use custom DNS servers"
 msgstr "Использовать собственные DNS-серверы"
+
+msgid "Connection type"
+msgstr "Тип подключения"
+
+msgid "Detect automatically"
+msgstr "Определить автоматически"
+
+msgid "Checking how your provider delivers the Internet, this takes up to 15 seconds…"
+msgstr "Определяем, как провайдер подключает интернет. Это займёт до 15 секунд…"
+
+msgid "Could not detect the connection type automatically. Select the protocol your provider specified in the contract."
+msgstr "Не удалось определить тип подключения автоматически. Выберите протокол, указанный в договоре с провайдером."
+
+msgid "Detection is already running, try again in a few seconds."
+msgstr "Определение уже идёт, повторите через несколько секунд."
+
+msgid "The Internet is already working (%s). You do not need to change anything here."
+msgstr "Интернет уже работает (%s). Здесь ничего менять не нужно."
+
+msgid "The provider cable is not connected to the WAN (Internet) port of the router. Plug it in and press “Detect automatically” again."
+msgstr "Кабель провайдера не подключён к порту WAN (Internet) роутера. Подключите его и снова нажмите «Определить автоматически»."
+
+msgid "Your provider uses PPPoE. Enter the username and password from your contract."
+msgstr "Ваш провайдер использует PPPoE. Введите логин и пароль из договора."
+
+msgid "Provider server: %s"
+msgstr "Сервер провайдера: %s"
+
+msgid "Your provider assigns the settings automatically (DHCP). Nothing needs to be entered here, just save the settings."
+msgstr "Провайдер выдаёт настройки автоматически (DHCP). Здесь ничего вводить не нужно, просто сохраните настройки."
+
+msgid "The provider did not answer over DHCP or PPPoE. Usually this means one of the following:"
+msgstr "Провайдер не ответил ни по DHCP, ни по PPPoE. Обычно это значит одно из трёх:"
+
+msgid "your contract specifies a static IP address: select “Static address” and copy the address, netmask and gateway from the contract;"
+msgstr "в договоре указан статический IP-адрес: выберите «Статический адрес» и перепишите адрес, маску и шлюз из договора;"
+
+msgid "the connection has not been activated yet: contact your provider support."
+msgstr "подключение ещё не активировано: обратитесь в поддержку провайдера."
+
+msgid "Checking the Internet connection…"
+msgstr "Проверяем подключение к интернету…"
+
+msgid "The router is applying the settings and connecting to your provider. This takes up to a minute."
+msgstr "Роутер применяет настройки и подключается к провайдеру. Это займёт до минуты."
+
+msgid "The Internet is working"
+msgstr "Интернет работает"
+
+msgid "The router is connected to your provider, address %s."
+msgstr "Роутер подключён к провайдеру, адрес %s."
+
+msgid "The router is connected to your provider."
+msgstr "Роутер подключён к провайдеру."
+
+msgid "The provider rejected the username or password"
+msgstr "Провайдер не принял логин или пароль"
+
+msgid "Check the username and password from your contract: letter case matters, and there must be no extra spaces."
+msgstr "Проверьте логин и пароль из договора: важен регистр букв, лишних пробелов быть не должно."
+
+msgid "Fix"
+msgstr "Исправить"
+
+msgid "The provider does not answer over PPPoE"
+msgstr "Провайдер не отвечает по PPPoE"
+
+msgid "Make sure the provider cable is plugged into the WAN (Internet) port. If your provider uses a different connection type, press “Detect automatically” on the Internet tab."
+msgstr "Проверьте, что кабель провайдера подключён к порту WAN (Internet). Если у провайдера другой тип подключения, нажмите «Определить автоматически» на вкладке «Интернет»."
+
+msgid "The provider did not assign an address"
+msgstr "Провайдер не выдал адрес"
+
+msgid "Connected to the provider, but there is no Internet"
+msgstr "Провайдер подключён, но интернета нет"
+
+msgid "It looks like %s: the Internet goes through an %s connection to server %s. Press “Configure”, enter the username and password from your contract and save the settings."
+msgstr "Похоже, это %s: интернет идёт через подключение %s к серверу %s. Нажмите «Настроить», введите логин и пароль из договора и сохраните настройки."
+
+msgid "Beeline"
+msgstr "Билайн"
+
+msgid "Configure"
+msgstr "Настроить"
+
+msgid "Could not connect to the Internet"
+msgstr "Не удалось подключиться к интернету"
+
+msgid "Check the settings on the Internet tab and the provider cable."
+msgstr "Проверьте настройки на вкладке «Интернет» и кабель провайдера."
+
+msgid "Close"
+msgstr "Закрыть"
+
+msgid "If the data is correct, the provider may still be holding the session of your old router. Turn the old router off, wait 10–15 minutes and save the settings again."
+msgstr "Если данные верные, провайдер может ещё держать сессию старого роутера. Выключите старый роутер, подождите 10–15 минут и сохраните настройки ещё раз."
+
+msgid "The provider asks you to sign in through the browser"
+msgstr "Провайдер просит войти через браузер"
+
+msgid "The router is connected, but the provider redirects all sites to its own page (%s): sign-in with the data from your contract, or a reminder to top up the balance. Open that page and follow the instructions, the router settings do not need to be changed."
+msgstr "Роутер подключён, но провайдер перенаправляет все сайты на свою страницу (%s): там вход с данными из договора или напоминание пополнить баланс. Откройте эту страницу и следуйте инструкциям, настройки роутера менять не нужно."
+
+msgid "Open the page"
+msgstr "Открыть страницу"
+
+
+msgid "VLAN ID"
+msgstr "VLAN ID"
+
+msgid "Leave empty unless your provider gave you a VLAN number"
+msgstr "Оставьте пустым, если провайдер не сообщил номер VLAN"
+
+msgid "PPPoE server"
+msgstr "Сервер PPPoE"
+
+msgid "Leave empty to connect to any server of the provider"
+msgstr "Оставьте пустым, чтобы подключаться к любому серверу провайдера"
+
+msgid "If the provider ties the connection to a MAC address, this router has to be registered with it: call the provider support and give them the MAC address of the router, or enter it in your account on the provider website."
+msgstr "Если провайдер привязывает подключение к MAC-адресу, этот роутер нужно у него зарегистрировать: позвоните в поддержку провайдера и продиктуйте MAC-адрес роутера или укажите его в личном кабинете на сайте провайдера."
+
+msgid "MAC address of the router: %s"
+msgstr "MAC-адрес роутера: %s"
+
+msgid "The provider cable is not in the WAN (Internet) port: the provider answers on one of the LAN ports. Move the cable to the WAN (Internet) port and press “Detect automatically” again."
+msgstr "Кабель провайдера подключён не в тот порт: провайдер отвечает на одном из портов LAN. Переключите кабель в порт WAN (Internet) и снова нажмите «Определить автоматически»."
+
+msgid "Nothing is connected to the WAN (Internet) port, but a device with its own DHCP server answers on one of the LAN ports. If it is the provider cable or its modem, move it to the WAN (Internet) port and press “Detect automatically” again."
+msgstr "К порту WAN (Internet) ничего не подключено, но на одном из портов LAN отвечает устройство со своим DHCP-сервером. Если это кабель провайдера или его модем, переключите его в порт WAN (Internet) и снова нажмите «Определить автоматически»."
+
+msgid "Your provider answers in VLAN %d, the VLAN number is filled in automatically."
+msgstr "Провайдер отвечает в VLAN %d, номер VLAN подставлен автоматически."
+
+msgid "Several provider servers answered: %s. Usually any of them works; if the connection does not come up, select the server named by your provider in the “PPPoE server” field."
+msgstr "Ответили несколько серверов провайдера: %s. Обычно подходит любой; если подключение не поднимется, выберите в поле «Сервер PPPoE» тот, который назовёт провайдер."
+
+msgid "the provider has tied the connection to the MAC address of another device (see below);"
+msgstr "провайдер привязал подключение к MAC-адресу другого устройства (см. ниже);"
+
+msgid "Usually this means that the provider has tied the connection to the MAC address of another device."
+msgstr "Обычно это значит, что провайдер привязал подключение к MAC-адресу другого устройства."
+
+msgid "Common causes: the account is not paid or not activated yet, or the provider has tied the connection to the MAC address of another device."
+msgstr "Частые причины: услуга не оплачена или ещё не активирована, либо провайдер привязал подключение к MAC-адресу другого устройства."
+
+
+msgid "Or enter the MAC address of your old router in the “MAC Address” field (it is usually printed on its label)."
+msgstr "Или впишите в поле «MAC-адрес» MAC-адрес старого роутера (обычно он напечатан на его наклейке)."

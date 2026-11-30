@@ -63,7 +63,7 @@ mirror_dns() {
 proto_opts() {
 	case "$1" in
 		static) echo "wan_ipaddr wan_netmask wan_gateway" ;;
-		pppoe)  echo "wan_pppoe_user wan_pppoe_pass" ;;
+		pppoe)  echo "wan_pppoe_user wan_pppoe_pass wan_pppoe_ac" ;;
 		l2tp)   echo "wan_l2tp_server wan_l2tp_user wan_l2tp_pass" ;;
 		pptp)   echo "wan_pptp_server wan_pptp_user wan_pptp_pass" ;;
 		wifi)   echo "wan_wifi_ssid wan_wifi_key wan_wifi_radio wan_wifi_enc" ;;
@@ -167,6 +167,7 @@ mirror_system() {
 		pppoe)
 			mirror_opt wan_pppoe_user "$(uci -q get network.wan.username)"
 			mirror_opt wan_pppoe_pass "$(uci -q get network.wan.password)"
+			mirror_opt wan_pppoe_ac "$(uci -q get network.wan.ac)"
 			mirror_dns "$(uci -q get network.wan.dns)"
 			;;
 		l2tp)
@@ -190,6 +191,15 @@ mirror_system() {
 			;;
 	esac
 
+	# WAN в VLAN провайдера: устройство wan вида "<порт>.<vid>"
+	local dev hw
+	dev=$(uci -q get network.wan.device)
+	hw=$(uci -q get routersetup.default.hw_wan)
+	case "$dev" in
+		"$hw".*) mirror_opt wan_vlan "${dev##*.}" ;;
+		*)       mirror_opt wan_vlan "" ;;
+	esac
+
 	mirror_opt lan_ipaddr "$(uci -q get network.lan.ipaddr)"
 	mirror_opt lan_netmask "$(uci -q get network.lan.netmask)"
 	mirror_opt wan_mac "$(clone_mac "$(uci -q get routersetup.default.hw_wan)")"
@@ -200,6 +210,9 @@ mirror_system() {
 }
 
 APPLY_STAMP="/tmp/routersetup-applied.stamp"
+# Момент фактической перезагрузки сети: до неё работает старый конфиг, и
+# проверка мастера не должна судить по его ошибкам.
+RELOAD_STAMP="/tmp/routersetup-reloaded.stamp"
 
 recently_saved() {
 	[ -n "$(find /etc/config/routersetup -mmin -1 2>/dev/null)" ] || return 1
@@ -208,6 +221,18 @@ recently_saved() {
 }
 
 WAN_METRIC=""
+# Устройство интерфейса wan: порт или VLAN на нём (wan_vlan). MAC-адрес при
+# этом ставится на сам порт (hw_wan) - VLAN-устройство наследует его.
+WAN_DEV=""
+
+wan_l2dev() {
+	local vid
+	config_get vid "$1" wan_vlan
+	case "$vid" in
+		''|*[!0-9]*) echo "$2" ;;
+		*) echo "$2.$vid" ;;
+	esac
+}
 
 drop_wan_ifaces() {
 	WAN_METRIC=$(uci -q get network.wan.metric)
@@ -247,7 +272,7 @@ apply_ipv6() {
 		if [ "$proto" = "wifi" ]; then
 			uci -q set network.wan6.device='@wan'
 		else
-			uci -q set network.wan6.device="$hw_wan"
+			uci -q set network.wan6.device="$WAN_DEV"
 		fi
 		uci -q set network.wan6.proto='dhcpv6'
 		uci -q set network.lan.ip6assign='60'
@@ -278,7 +303,7 @@ wan_dhcp() {
 
 	drop_wan_ifaces
 	uci -q set network.wan=interface
-	uci -q set network.wan.device="$hw_wan"
+	uci -q set network.wan.device="$WAN_DEV"
 	uci -q set network.wan.proto='dhcp'
 	restore_wan_metric
 	set_wan_macaddr "$hw_wan" "${wan_mac:-$hw_mac}"
@@ -301,7 +326,7 @@ wan_static() {
 	drop_wan_ifaces
 	uci -q set network.wan=interface
 	uci -q set network.wan.proto='static'
-	uci -q set network.wan.device="$hw_wan"
+	uci -q set network.wan.device="$WAN_DEV"
 	uci -q set network.wan.ipaddr="$ip"
 	uci -q set network.wan.netmask="$mask"
 	uci -q set network.wan.gateway="$gw"
@@ -348,20 +373,22 @@ wan_wifi() {
 
 wan_pppoe() {
 	local cfg="$1" hw_wan="$2"
-	local user pass want6 dns
+	local user pass ac want6 dns
 
 	config_get user "$cfg" wan_pppoe_user
 	config_get pass "$cfg" wan_pppoe_pass
+	config_get ac "$cfg" wan_pppoe_ac
 	config_get want6 "$cfg" ipv6 '0'
 	config_get dns "$cfg" wan_dns
 
 	drop_wan_ifaces
 	uci -q set network.wan=interface
 	uci -q set network.wan.proto='pppoe'
-	uci -q set network.wan.device="$hw_wan"
+	uci -q set network.wan.device="$WAN_DEV"
 	uci -q set network.wan.username="$user"
 	uci -q set network.wan.password="$pass"
 	uci -q set network.wan.pppd_options='debug'
+	[ -n "$ac" ] && uci -q set network.wan.ac="$ac"
 	restore_wan_metric
 	uci -q set network.wan.ipv6="$([ "$want6" = "1" ] && echo auto || echo 0)"
 	uci -q set "routersetup.default.wan_mac=$(live_mac "$hw_wan")"
@@ -386,7 +413,7 @@ wan_tunnel() {
 		uci -q delete wireless.wwan
 		uci -q delete network.wan
 		uci -q set network.wan=interface
-		uci -q set network.wan.device="$hw_wan"
+		uci -q set network.wan.device="$WAN_DEV"
 		uci -q set network.wan.proto='dhcp'
 		set_wan_macaddr "$hw_wan" "${mac:-$hw_mac}"
 	fi
@@ -544,6 +571,7 @@ apply_profile() {
 	fi
 
 	config_get hw_wan "$cfg" hw_wan
+	WAN_DEV=$(wan_l2dev "$cfg" "$hw_wan")
 
 	mkdir /tmp/routersetup-apply.lock 2>/dev/null || {
 		logger -t routersetup "применение уже идёт - пропускаю повторный триггер"
@@ -565,6 +593,7 @@ apply_profile() {
 
 	(
 		sleep 15
+		touch "$RELOAD_STAMP"
 		if [ -n "$NEED_NET_RESTART" ]; then
 			/etc/init.d/network restart
 		else
